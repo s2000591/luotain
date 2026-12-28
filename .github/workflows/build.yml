@@ -1,0 +1,35 @@
+# Moottorin tarkistus ja Windows-käännös. Paketti Luotain-Windows haetaan koneelle skriptillä hae-vst.ps1.
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ -O3 -std=c++20 test.cpp -o test-engine && ./test-engine
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release --parallel --target Luotain_VST3 Luotain_Standalone
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item -Recurse build/Luotain_artefacts/Release/VST3/Luotain.vst3 dist/
+          Copy-Item build/Luotain_artefacts/Release/Standalone/Luotain.exe dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Luotain-Windows
+          path: dist/
+          if-no-files-found: error
